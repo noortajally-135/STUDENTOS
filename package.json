@@ -1,0 +1,34 @@
+{
+  "name": "studentos-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "STUDENTOS frontend (web + shared) — standalone copy",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @studentos/web",
+    "dev:web": "npm run dev -w @studentos/web",
+    "build": "npm run build -w @studentos/shared && npm run build -w @studentos/web",
+    "build:shared": "npm run build -w @studentos/shared",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.37.0",
+    "cross-env": "^10.0.0",
+    "eslint": "^9.37.0",
+    "globals": "^16.4.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.0"
+  }
+}
