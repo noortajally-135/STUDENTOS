@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const webRoot = join(here, '..');
 const distRoot = join(webRoot, 'dist');
 const siteOrigin = (process.env.VITE_PUBLIC_SITE_URL ?? 'https://studentos.app').replace(/\/$/, '');
+const brand = 'STUDENTOS';
 
 /** Mirrors apps/web/src/content/publicPages.ts — keep paths/titles in sync. */
 const pages = [
