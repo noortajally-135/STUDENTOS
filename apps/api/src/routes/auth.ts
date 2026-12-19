@@ -11,6 +11,7 @@ import {
   forgotPassword,
   getMe,
   loginUser,
+  loginWithGoogle,
   logoutSession,
   refreshSession,
   registerUser,
@@ -68,6 +69,39 @@ authRouter.post(
   },
 );
 
+authRouter.post(
+  '/google',
+  rateLimit({ windowMs: 15 * 60_000, max: 10 }),
+  async (req, res, next) => {
+    try {
+      const credential =
+        req.body && typeof req.body.credential === 'string'
+          ? req.body.credential
+          : '';
+
+      if (!credential || credential.length > 10_000) {
+        res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'A valid Google credential is required' },
+        });
+        return;
+      }
+
+      const session = await loginWithGoogle(
+        credential,
+        req.header('user-agent') ?? undefined,
+      );
+
+      setAuthCookies(res, session.refreshToken, session.csrfToken);
+      res.status(200).json({
+        user: session.user,
+        accessToken: session.accessToken,
+        csrfToken: session.csrfToken,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 authRouter.post('/refresh', requireCsrf, async (req, res, next) => {
   try {
     const raw = req.cookies?.[REFRESH_COOKIE] as string | undefined;
@@ -158,3 +192,4 @@ authRouter.post('/reset-password', async (req, res, next) => {
     next(error);
   }
 });
+

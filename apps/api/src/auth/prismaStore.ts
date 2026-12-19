@@ -9,6 +9,7 @@ function mapUser(row: {
   id: string;
   email: string;
   passwordHash: string;
+  googleSub: string | null;
   displayName: string | null;
   emailVerifiedAt: Date | null;
   timezone: string;
@@ -63,6 +64,76 @@ export class PrismaAuthStore implements AuthStore {
       where: { email: email.toLowerCase(), deletedAt: null },
     });
     return user ? mapUser(user) : null;
+  }
+
+  async findUserByGoogleSub(googleSub: string): Promise<UserRecord | null> {
+    const user = await this.client().user.findFirst({
+      where: { googleSub, deletedAt: null },
+    });
+    return user ? mapUser(user) : null;
+  }
+
+  async createGoogleUser(input: {
+    email: string;
+    passwordHash: string;
+    displayName?: string | null;
+    googleSub: string;
+  }): Promise<UserRecord> {
+    try {
+      const user = await this.client().user.create({
+        data: {
+          email: input.email.toLowerCase(),
+          passwordHash: input.passwordHash,
+          displayName: input.displayName ?? null,
+          googleSub: input.googleSub,
+          emailVerifiedAt: new Date(),
+          timezone: 'Asia/Dhaka',
+          settings: {
+            create: {
+              gradeScaleJson: {},
+              gpaPolicyJson: {},
+            },
+          },
+        },
+      });
+      return mapUser(user);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw Object.assign(new Error('Account already exists or is linked'), {
+          code: 'CONFLICT',
+        });
+      }
+      throw error;
+    }
+  }
+
+  async attachGoogleSub(userId: string, googleSub: string): Promise<UserRecord> {
+    try {
+      const user = await this.client().user.updateMany({
+        where: { id: userId, deletedAt: null, googleSub: null },
+        data: { googleSub },
+      });
+
+      if (user.count !== 1) {
+        throw Object.assign(new Error('Account cannot be linked to this Google account'), {
+          code: 'CONFLICT',
+        });
+      }
+
+      const updated = await this.client().user.findFirst({
+        where: { id: userId, deletedAt: null },
+      });
+
+      if (!updated) throw new Error('User not found');
+      return mapUser(updated);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw Object.assign(new Error('Google account is already linked'), {
+          code: 'CONFLICT',
+        });
+      }
+      throw error;
+    }
   }
 
   async findUserById(id: string): Promise<UserRecord | null> {
@@ -243,3 +314,4 @@ export class PrismaAuthStore implements AuthStore {
     return theme;
   }
 }
+

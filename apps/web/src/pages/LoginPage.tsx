@@ -4,9 +4,10 @@ import { useAuth } from '../auth/AuthContext';
 import { Alert, Button, Input, Label, useToast } from '../components/ui';
 import { Reveal } from '../motion/Reveal';
 import { setPageMeta } from '../lib/meta';
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 
 export function LoginPage() {
-  const { login, user } = useAuth();
+  const { login, loginWithGoogle, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { push } = useToast();
@@ -14,6 +15,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
 
   useEffect(() => {
     setPageMeta({
@@ -43,6 +45,21 @@ export function LoginPage() {
     }
   }
 
+
+  async function onGoogleCredential(credential: string) {
+    setGooglePending(true);
+    setError(null);
+    try {
+      await loginWithGoogle(credential);
+      push({ title: 'Welcome back', tone: 'success' });
+      const from = (location.state as { from?: string } | null)?.from ?? '/app';
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setGooglePending(false);
+    }
+  }
   return (
     <div className="auth-bleed auth-bleed--live">
       <div className="auth-stage">
@@ -78,6 +95,10 @@ export function LoginPage() {
               </button>{' '}
               / DemoViewer123!
             </p>
+            <div style={{ margin: "1.25rem 0" }}>
+              <GoogleSignInButton onCredential={onGoogleCredential} onError={setError} />
+            </div>
+            <p className="muted" style={{ textAlign: "center" }}>or continue with email</p>
             <form className="form" onSubmit={onSubmit}>
               <div className="form-field">
                 <Label htmlFor="login-email">Email</Label>
@@ -123,3 +144,4 @@ export function LoginPage() {
     </div>
   );
 }
+

@@ -4,9 +4,10 @@ import { useAuth } from '../auth/AuthContext';
 import { Alert, Button, Input, Label, useToast } from '../components/ui';
 import { Reveal } from '../motion/Reveal';
 import { setPageMeta } from '../lib/meta';
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 
 export function RegisterPage() {
-  const { register, user } = useAuth();
+  const { register, loginWithGoogle, user } = useAuth();
   const navigate = useNavigate();
   const { push } = useToast();
   const [email, setEmail] = useState('');
@@ -14,6 +15,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
 
   useEffect(() => {
     setPageMeta({
@@ -50,6 +52,20 @@ export function RegisterPage() {
     }
   }
 
+
+  async function onGoogleCredential(credential: string) {
+    setGooglePending(true);
+    setError(null);
+    try {
+      await loginWithGoogle(credential);
+      push({ title: 'Account ready', description: 'Your Google-verified account is ready.', tone: 'success' });
+      navigate('/app', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setGooglePending(false);
+    }
+  }
   return (
     <div className="auth-bleed auth-bleed--live">
       <div className="auth-stage">
@@ -71,6 +87,10 @@ export function RegisterPage() {
             <p className="muted" style={{ margin: '0.35rem 0 0' }}>
               Free for personal student use. No university login required.
             </p>
+            <div style={{ margin: "1.25rem 0" }}>
+              <GoogleSignInButton onCredential={onGoogleCredential} onError={setError} />
+            </div>
+            <p className="muted" style={{ textAlign: "center" }}>or register with email</p>
             <form className="form" onSubmit={onSubmit}>
               <div className="form-field">
                 <Label htmlFor="reg-name">Display name</Label>
@@ -126,3 +146,4 @@ export function RegisterPage() {
     </div>
   );
 }
+

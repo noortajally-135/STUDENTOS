@@ -1,3 +1,4 @@
+import { OAuth2Client } from 'google-auth-library';
 import { env, resolveAuthStoreMode } from '../config.js';
 import { getPushSubscriptionStore } from '../notifications/pushStore.js';
 import { getEmailProvider } from '../email/index.js';
@@ -134,6 +135,91 @@ export async function loginUser(input: {
   return issueSession(user, input.userAgent);
 }
 
+export async function loginWithGoogle(credential: string, userAgent?: string) {
+  if (!env.GOOGLE_CLIENT_ID) {
+    throw new AuthError('Google Sign-In is not configured', 'SERVICE_UNAVAILABLE', 503);
+  }
+
+  let payload;
+
+  try {
+    const client = new OAuth2Client();
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: env.GOOGLE_CLIENT_ID,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    throw new AuthError('Invalid Google credential', 'UNAUTHORIZED', 401);
+  }
+
+  const googleSub = payload?.sub;
+  const email = payload?.email?.trim().toLowerCase();
+
+  if (!googleSub || !email || payload?.email_verified !== true) {
+    throw new AuthError('Google account email is not verified', 'UNAUTHORIZED', 401);
+  }
+
+  const store = getAuthStore();
+
+  let user = await store.findUserByGoogleSub(googleSub);
+
+  if (user) {
+    return issueSession(user, userAgent);
+  }
+
+  const existingUser = await store.findUserByEmail(email);
+
+  if (existingUser) {
+    if (!existingUser.emailVerifiedAt) {
+      throw new AuthError(
+        'Please sign in with your password and verify your email before linking Google.',
+        'EMAIL_NOT_VERIFIED',
+        403,
+      );
+    }
+
+    if (existingUser.googleSub && existingUser.googleSub !== googleSub) {
+      throw new AuthError(
+        'This account is already linked to another Google account.',
+        'CONFLICT',
+        409,
+      );
+    }
+
+    try {
+      user = await store.attachGoogleSub(existingUser.id, googleSub);
+    } catch {
+      throw new AuthError('Could not link this Google account', 'CONFLICT', 409);
+    }
+
+    return issueSession(user, userAgent);
+  }
+
+  const passwordHash = await hashPassword(randomToken(48));
+
+  try {
+    user = await store.createGoogleUser({
+      email,
+      passwordHash,
+      displayName: payload.name ?? null,
+      googleSub,
+    });
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'CONFLICT') {
+      const linkedUser = await store.findUserByGoogleSub(googleSub);
+      if (linkedUser) {
+        return issueSession(linkedUser, userAgent);
+      }
+
+      throw new AuthError('An account with this email already exists', 'CONFLICT', 409);
+    }
+
+    throw error;
+  }
+
+  return issueSession(user, userAgent);
+}
 export async function refreshSession(rawRefresh: string, userAgent?: string) {
   const store = getAuthStore();
   const existing = await store.findRefreshByHash(sha256Hex(rawRefresh));
@@ -300,3 +386,4 @@ export async function deleteAccount(userId: string, confirm: string) {
   await store.softDeleteUser(userId);
   return { deleted: true as const };
 }
+

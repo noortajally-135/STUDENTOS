@@ -8,6 +8,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   DATABASE_URL: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
   AUTH_STORE: z.enum(['memory', 'prisma']).optional(),
   JWT_ACCESS_SECRET: z.string().min(32).default('dev-only-access-secret-change-me-32b'),
   JWT_ACCESS_TTL: z.string().default('15m'),
@@ -83,3 +84,4 @@ export function isPushConfigured(): boolean {
       env.VAPID_SUBJECT,
   );
 }
+

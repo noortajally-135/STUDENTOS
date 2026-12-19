@@ -35,11 +35,13 @@ export class MemoryAuthStore implements AuthStore {
     if (this.usersByEmail.has(email)) {
       throw Object.assign(new Error('Email already registered'), { code: 'CONFLICT' });
     }
+
     const now = new Date();
     const user: UserRecord = {
       id: newId(),
       email,
       passwordHash: input.passwordHash,
+      googleSub: null,
       displayName: input.displayName ?? null,
       emailVerifiedAt: null,
       timezone: 'Asia/Dhaka',
@@ -47,6 +49,7 @@ export class MemoryAuthStore implements AuthStore {
       updatedAt: now,
       deletedAt: null,
     };
+
     this.users.set(user.id, user);
     this.usersByEmail.set(email, user.id);
     this.themes.set(user.id, defaultTheme());
@@ -58,6 +61,71 @@ export class MemoryAuthStore implements AuthStore {
     if (!id) return null;
     const user = this.users.get(id) ?? null;
     if (!user || user.deletedAt) return null;
+    return user;
+  }
+
+  async findUserByGoogleSub(googleSub: string): Promise<UserRecord | null> {
+    for (const user of this.users.values()) {
+      if (!user.deletedAt && user.googleSub === googleSub) {
+        return user;
+      }
+    }
+    return null;
+  }
+
+  async createGoogleUser(input: {
+    email: string;
+    passwordHash: string;
+    displayName?: string | null;
+    googleSub: string;
+  }): Promise<UserRecord> {
+    const email = input.email.toLowerCase();
+
+    if (await this.findUserByEmail(email)) {
+      throw Object.assign(new Error('Email already registered'), { code: 'CONFLICT' });
+    }
+
+    if (await this.findUserByGoogleSub(input.googleSub)) {
+      throw Object.assign(new Error('Google account is already linked'), { code: 'CONFLICT' });
+    }
+
+    const now = new Date();
+    const user: UserRecord = {
+      id: newId(),
+      email,
+      passwordHash: input.passwordHash,
+      googleSub: input.googleSub,
+      displayName: input.displayName ?? null,
+      emailVerifiedAt: now,
+      timezone: 'Asia/Dhaka',
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+
+    this.users.set(user.id, user);
+    this.usersByEmail.set(email, user.id);
+    this.themes.set(user.id, defaultTheme());
+    return user;
+  }
+
+  async attachGoogleSub(userId: string, googleSub: string): Promise<UserRecord> {
+    const user = await this.findUserById(userId);
+    if (!user) throw new Error('User not found');
+
+    if (user.googleSub && user.googleSub !== googleSub) {
+      throw Object.assign(new Error('A different Google account is already linked'), {
+        code: 'CONFLICT',
+      });
+    }
+
+    const existing = await this.findUserByGoogleSub(googleSub);
+    if (existing && existing.id !== userId) {
+      throw Object.assign(new Error('Google account is already linked'), { code: 'CONFLICT' });
+    }
+
+    user.googleSub = googleSub;
+    user.updatedAt = new Date();
     return user;
   }
 
@@ -93,10 +161,12 @@ export class MemoryAuthStore implements AuthStore {
   async softDeleteUser(userId: string): Promise<void> {
     const user = this.users.get(userId);
     if (!user || user.deletedAt) throw new Error('User not found');
+
     this.usersByEmail.delete(user.email.toLowerCase());
     user.email = `deleted_${userId}@invalid.local`;
     user.displayName = null;
     user.passwordHash = 'deleted';
+    user.googleSub = null;
     user.emailVerifiedAt = null;
     user.deletedAt = new Date();
     user.updatedAt = new Date();

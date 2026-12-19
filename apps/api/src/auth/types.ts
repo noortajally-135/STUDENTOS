@@ -2,6 +2,7 @@ export type UserRecord = {
   id: string;
   email: string;
   passwordHash: string;
+  googleSub: string | null;
   displayName: string | null;
   emailVerifiedAt: Date | null;
   timezone: string;
@@ -48,3 +49,6 @@ export function toPublicUser(user: UserRecord): PublicUser {
     timezone: user.timezone,
   };
 }
+
+
+

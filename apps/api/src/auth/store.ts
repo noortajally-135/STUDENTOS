@@ -8,6 +8,14 @@ export interface AuthStore {
     displayName?: string | null;
   }): Promise<UserRecord>;
   findUserByEmail(email: string): Promise<UserRecord | null>;
+  findUserByGoogleSub(googleSub: string): Promise<UserRecord | null>;
+  createGoogleUser(input: {
+    email: string;
+    passwordHash: string;
+    displayName?: string | null;
+    googleSub: string;
+  }): Promise<UserRecord>;
+  attachGoogleSub(userId: string, googleSub: string): Promise<UserRecord>;
   findUserById(id: string): Promise<UserRecord | null>;
   markEmailVerified(userId: string): Promise<UserRecord>;
   updateTimezone(userId: string, timezone: string): Promise<UserRecord>;
@@ -40,3 +48,4 @@ export interface AuthStore {
   getTheme(userId: string): Promise<StoredTheme>;
   updateTheme(userId: string, theme: StoredTheme): Promise<StoredTheme>;
 }
+

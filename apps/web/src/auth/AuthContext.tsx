@@ -15,6 +15,7 @@ type AuthState = {
   accessToken: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   register: (input: { email: string; password: string; displayName?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
@@ -82,6 +83,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistToken],
   );
 
+  const loginWithGoogle = useCallback(
+    async (credential: string) => {
+      const data = await apiFetch<{ user: AuthUser; accessToken: string }>('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({ credential }),
+      });
+      persistToken(data.accessToken);
+      setUser(data.user);
+    },
+    [persistToken],
+  );
+
   const register = useCallback(
     async (input: { email: string; password: string; displayName?: string }) => {
       const data = await apiFetch<{ user: AuthUser; accessToken: string }>('/auth/register', {
@@ -134,13 +147,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessToken,
       loading,
       login,
+      loginWithGoogle,
       register,
       logout,
       refreshMe,
       refreshSession,
       resendVerification,
     }),
-    [user, accessToken, loading, login, register, logout, refreshMe, refreshSession, resendVerification],
+    [user, accessToken, loading, login, loginWithGoogle, register, logout, refreshMe, refreshSession, resendVerification],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -151,3 +165,5 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+
+
